@@ -468,11 +468,35 @@ export default function DetailsContainer() {
                     ></iframe>
                   ) : (
                     activeDesc0?.image && (
-                      <img
-                        src={primaryImageSrc}
-                        alt="News"
-                        style={{ height: 'auto', width: '100%' }}
-                      />
+                      isInfographics ? (
+                        <Box
+                          sx={{
+                            width: '100%',
+                            height: { xs: 160, sm: 200, md: 260 },
+                            background: '#f1f2f3',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <Box
+                            component="img"
+                            src={primaryImageSrc}
+                            alt="News"
+                            sx={{
+                              width: '100%',
+                              height: '100%',
+                              display: 'block',
+                              objectFit: 'cover',
+                              objectPosition: 'center',
+                            }}
+                          />
+                        </Box>
+                      ) : (
+                        <img
+                          src={primaryImageSrc}
+                          alt="News"
+                          style={{ height: 'auto', width: '100%' }}
+                        />
+                      )
                     )
                   )}
                   <Box sx={{ display: 'flex', gap: '0.5rem' }}>
