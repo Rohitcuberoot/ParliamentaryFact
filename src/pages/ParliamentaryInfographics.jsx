@@ -216,8 +216,11 @@ export default function ParliamentaryInfographics() {
                           )}
                           sx={{
                             width: '100%',
-                            height: 'auto',
+                            height: { xs: 220, md: 260 },
                             display: 'block',
+                            objectFit: 'cover',
+                            objectPosition: 'center',
+                            background: '#f1f2f3',
                           }}
                         />
                       ) : (
