@@ -483,7 +483,7 @@ export default function DetailsContainer() {
                             alt="News"
                             sx={{
                               width: '100%',
-                              height: '50%',
+                              height: '100%',
                               display: 'block',
                               objectFit: 'cover',
                               objectPosition: 'center',
