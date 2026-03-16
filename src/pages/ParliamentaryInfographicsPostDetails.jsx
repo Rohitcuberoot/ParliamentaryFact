@@ -118,7 +118,7 @@ export default function ParliamentaryInfographicsPostDetails() {
               <Box
                 sx={{
                   width: '100%',
-                  height: { xs: 260, sm: 320, md: 420 },
+                  height: { xs: 160, sm: 200, md: 260 },
                   background: '#f1f2f3',
                   overflow: 'hidden',
                 }}
