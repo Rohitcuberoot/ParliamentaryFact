@@ -487,6 +487,8 @@ export default function DetailsContainer() {
                               display: 'block',
                               objectFit: 'cover',
                               objectPosition: 'center',
+                              transform: 'scale(1.12)',
+                              transformOrigin: 'center',
                             }}
                           />
                         </Box>
