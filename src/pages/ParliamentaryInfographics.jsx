@@ -170,7 +170,7 @@ export default function ParliamentaryInfographics() {
                     item
                     xs={12}
                     sm={6}
-                    md={4}
+                    md={3}
                     key={postsRow?.id ?? `${postsRow?.title ?? 'post'}-${idx}`}
                     sx={{ display: 'flex', justifyContent: 'center' }}
                   >
@@ -191,8 +191,8 @@ export default function ParliamentaryInfographics() {
                         overflow: 'hidden',
                         border: '1px solid #e6e6e6',
                         background: '#fff',
-                        width: { xs: '100%', sm: 360 },
-                        maxWidth: '100%',
+                        width: '100%',
+                        maxWidth: { xs: '100%', sm: 360 },
                         cursor: 'pointer',
                         transition: 'transform 0.15s ease, border-color 0.15s ease',
                         '&:hover': {
