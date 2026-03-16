@@ -116,19 +116,34 @@ export default function ParliamentaryInfographicsPostDetails() {
           >
             {normalizedPost.imageUrl ? (
               <Box
-                component="img"
-                alt={normalizedPost.title}
-                src={normalizedPost.imageUrl}
-                onClick={() =>
-                  window.open(normalizedPost.imageUrl, '_blank', 'noopener,noreferrer')
-                }
                 sx={{
                   width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                  cursor: 'pointer',
+                  height: { xs: 260, sm: 320, md: 420 },
+                  background: '#f1f2f3',
+                  overflow: 'hidden',
                 }}
-              />
+              >
+                <Box
+                  component="img"
+                  alt={normalizedPost.title}
+                  src={normalizedPost.imageUrl}
+                  onClick={() =>
+                    window.open(
+                      normalizedPost.imageUrl,
+                      '_blank',
+                      'noopener,noreferrer'
+                    )
+                  }
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'block',
+                    cursor: 'pointer',
+                    objectFit: 'cover',
+                    objectPosition: 'center',
+                  }}
+                />
+              </Box>
             ) : (
               <Box
                 sx={{
