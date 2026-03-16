@@ -472,7 +472,8 @@ export default function DetailsContainer() {
                         <Box
                           sx={{
                             width: '100%',
-                            height: { xs: 160, sm: 200, md: 510 },
+                            // Fixed height ensures we crop to the center (vs showing the full image).
+                            height: { xs: 180, sm: 240, md: 320 },
                             background: '#f1f2f3',
                             overflow: 'hidden',
                           }}
@@ -487,7 +488,7 @@ export default function DetailsContainer() {
                               display: 'block',
                               objectFit: 'cover',
                               objectPosition: 'center',
-                              transform: 'scale(1.25)',
+                              transform: 'scale(1.35)',
                               transformOrigin: 'center',
                               willChange: 'transform',
                             }}
