@@ -472,7 +472,7 @@ export default function DetailsContainer() {
                         <Box
                           sx={{
                             width: '100%',
-                            height: { xs: 160, sm: 200, md: 260 },
+                            height: { xs: 160, sm: 200, md: 510 },
                             background: '#f1f2f3',
                             overflow: 'hidden',
                           }}
@@ -483,12 +483,13 @@ export default function DetailsContainer() {
                             alt="News"
                             sx={{
                               width: '100%',
-                              height: '100%',
+                              height: '50%',
                               display: 'block',
                               objectFit: 'cover',
                               objectPosition: 'center',
-                              transform: 'scale(1.12)',
+                              transform: 'scale(1.25)',
                               transformOrigin: 'center',
+                              willChange: 'transform',
                             }}
                           />
                         </Box>
