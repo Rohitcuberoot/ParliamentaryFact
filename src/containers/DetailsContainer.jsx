@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Container, Divider } from '@mui/material';
+import { Box, Divider, Dialog, DialogContent, IconButton, Button } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
 import Text from 'components/common/Text';
 import SubHeadingNewCard from 'components/common/cards/SubHeadingNewCard';
 import '../App.css';
@@ -45,19 +46,91 @@ function getInfographicKey(post) {
   return `${slug}-${hash}`;
 }
 
+function extractIntroCandidate(record) {
+  if (!record || typeof record !== 'object') return '';
+
+  const direct =
+    record.introduction ??
+    record.intro ??
+    record.Intro ??
+    record.Introduction ??
+    record.news_intro ??
+    record.news_introduction ??
+    '';
+
+  const directNormalized = String(direct ?? '').trim();
+  if (directNormalized) return directNormalized;
+
+  for (const [key, value] of Object.entries(record)) {
+    if (!/intro/i.test(key)) continue;
+    const normalized = String(value ?? '').trim();
+    if (normalized) return normalized;
+  }
+
+  return '';
+}
+
+function normalizeHtmlString(value) {
+  return String(value ?? '').replace(/\u00a0/g, ' ').trim();
+}
+
+function extractLeadingParagraphHtml(html) {
+  const normalized = normalizeHtmlString(html);
+  if (!normalized) return '';
+
+  const paragraphMatch = normalized.match(/<p\b[^>]*>[\s\S]*?<\/p>/i);
+  if (paragraphMatch?.[0]) return paragraphMatch[0].trim();
+
+  const breakMatch = normalized.match(/^[\s\S]*?(<br\s*\/?>|\n|\r)/i);
+  if (breakMatch?.[0]) return breakMatch[0].trim();
+
+  return '';
+}
+
+function stripLeadingParagraphHtml(html) {
+  const normalized = normalizeHtmlString(html);
+  if (!normalized) return '';
+
+  const paragraphMatch = normalized.match(/<p\b[^>]*>[\s\S]*?<\/p>/i);
+  if (paragraphMatch?.[0]) return normalized.slice(paragraphMatch[0].length).trim();
+
+  const breakMatch = normalized.match(/^[\s\S]*?(<br\s*\/?>|\n|\r)/i);
+  if (breakMatch?.[0]) return normalized.slice(breakMatch[0].length).trim();
+
+  return normalized;
+}
+
 export default function DetailsContainer() {
   const wrapperRef = useRef(null);
   const url = window.location.href;
 
-  // Replace the exact base path pattern in the URL
-  const path = url.replace(/^https?:\/\/[^\/]+\/news\/details\//, '');
+  const [openImageModal, setOpenImageModal] = useState(false);
+  const [selectedImage, setSelectedImage] = useState('');
+
+  const handleImageClick = (img) => {
+    setSelectedImage(img);
+    setOpenImageModal(true);
+  };
+
+  const handleCloseModal = () => {
+    setOpenImageModal(false);
+  };
+
+  // Use `pathname` so query/hash (e.g. `?utm=...` or `#...`) doesn't break backend lookups.
+  let path = '';
+  try {
+    path = new URL(url).pathname.replace(/^\/news\/details\//, '');
+  } catch {
+    // Fallback for unexpected URL formats.
+    path = url.replace(/^https?:\/\/[^/]+\/news\/details\//, '');
+  }
 
   // Split the remaining path to extract parts
   const parts = path.split('/');
 
   // Extract the category and remaining URL
-  const subcategory = decodeURIComponent(parts[0]);
-  const remainingUrl = decodeURIComponent(parts.slice(1).join('/'));
+  const subcategory = decodeURIComponent(parts[0] || '').trim();
+  const remainingUrl = decodeURIComponent(parts.slice(1).join('/')).trim();
   const isInfographics = subcategory === 'infographics';
 
   const imageUrl = appConstants.BACKEND_IMAGE_URL;
@@ -72,9 +145,7 @@ export default function DetailsContainer() {
 
   const { data: trendingNews } = dashboardNewsApiAction.getDashboardNews();
 
-  const { data: infographicsPostsApi } = dashboardNewsApiAction.getPosts(undefined, {
-    skip: !isInfographics,
-  });
+  const { data: infographicsPostsApi } = dashboardNewsApiAction.getPosts();
 
   const infographicsPosts = useMemo(() => {
     const candidate =
@@ -91,6 +162,18 @@ export default function DetailsContainer() {
     return [];
   }, [infographicsPostsApi]);
 
+  const recentInfographics = useMemo(() => {
+    if (!infographicsPosts.length) return [];
+    const currentKey = isInfographics ? String(remainingUrl || '') : '';
+    return infographicsPosts
+      .filter((row) => {
+        if (!currentKey) return true;
+        return getInfographicKey(row) !== currentKey;
+      })
+      .slice(0, 4);
+  }, [infographicsPosts, isInfographics, remainingUrl]);
+
+
   const resolvedInfographicPost = useMemo(() => {
     if (!isInfographics) return null;
     if (infographicPost) return infographicPost;
@@ -103,6 +186,7 @@ export default function DetailsContainer() {
   const infographicsHeaderNewsDataApi = useMemo(() => {
     if (!isInfographics || !resolvedInfographicPost) return null;
     const imageRaw =
+      resolvedInfographicPost?.horizontal_image ??
       resolvedInfographicPost?.image ??
       resolvedInfographicPost?.img ??
       resolvedInfographicPost?.image_url ??
@@ -116,6 +200,7 @@ export default function DetailsContainer() {
           keywords: resolvedInfographicPost?.keywords ?? '',
           caption: resolvedInfographicPost?.caption,
           image_description: resolvedInfographicPost?.image_description,
+          introduction: resolvedInfographicPost?.introduction ?? resolvedInfographicPost?.intro ?? '',
           video: resolvedInfographicPost?.video,
           category: resolvedInfographicPost?.category,
           news_description: [
@@ -140,6 +225,7 @@ export default function DetailsContainer() {
 
   const { data: headerNewsDataApi } = dashboardNewsApiAction.getNewsById(
     {
+      id,
       sub_category: subcategory.replace(/-/g, ' '),
       url: remainingUrl,
     },
@@ -156,15 +242,13 @@ export default function DetailsContainer() {
   const primaryImageSrc = isInfographics
     ? resolveImageUrl(activeImageRaw)
     : `${imageUrl}${activeImageRaw}`;
+  const fullImageSrc = isInfographics
+    ? resolveImageUrl(resolvedInfographicPost?.image ?? '')
+    : primaryImageSrc;
   const shareImageUrl = isInfographics
     ? primaryImageSrc
     : `${String(imageUrl || '').trim()}${encodeURIComponent(String(activeImageRaw || '').trim())}`;
 
-
-  function getQueryParam(param) {
-    const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get(param);
-  }
 
   const { data: dashboardNewsDataApi } = dashboardNewsApiAction.getDashboardNews(
     {
@@ -240,6 +324,31 @@ export default function DetailsContainer() {
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean);
+
+  const introHtml = useMemo(() => {
+    return extractIntroCandidate(activeNews) || extractIntroCandidate(activeDesc0);
+  }, [activeDesc0, activeNews]);
+
+  // Fallback: if backend doesn't return a separate intro field, treat the first paragraph
+  // of the main description as intro, so it can appear above the primary image.
+  const derivedIntroHtml = useMemo(() => {
+    if (introHtml || isInfographics) return '';
+    const fromDescription = extractLeadingParagraphHtml(activeDesc0?.description);
+    const normalized = normalizeHtmlString(fromDescription);
+    if (!normalized) return '';
+    if (normalized.length > 1200) return '';
+    return normalized;
+  }, [activeDesc0?.description, introHtml, isInfographics]);
+
+  const introToRender = introHtml || derivedIntroHtml;
+
+  const bodyDescriptionHtml = useMemo(() => {
+    const normalized = normalizeHtmlString(activeDesc0?.description);
+    if (!normalized) return ' ';
+    if (!derivedIntroHtml) return normalized;
+    const remainder = stripLeadingParagraphHtml(normalized);
+    return remainder || ' ';
+  }, [activeDesc0?.description, derivedIntroHtml]);
   useEffect(() => {
     const loadScript = (src, id, callback) => {
       if (document.getElementById(id)) {
@@ -340,7 +449,7 @@ export default function DetailsContainer() {
                 display: 'flex',
                 justifyContent: 'center',
                 flexWrap: 'wrap',
-                gap: '1.5rem',
+               
               }}
               className="mobileViewDetails"
             >
@@ -348,7 +457,8 @@ export default function DetailsContainer() {
                 sx={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '1rem',
+                  boxSizing: 'border-box',
+                  paddingRight: { xs: 0, md: '1.5rem' },
                 }}
                 className="DetailsContainer"
               >
@@ -361,13 +471,20 @@ export default function DetailsContainer() {
                   text={activeDesc0?.title}
                 />
 
-                <Box sx={{ display: 'flex', gap: '10px' }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: '10px',
+                  }}
+                >
+                  {(!isInfographics || activeNews?.author) && (
+                    <Text
+                      sx={{ fontWeight: 700, fontSize: '0.7rem',color: '#808080', }}
+                      text={`By : ${activeNews?.author ?? 'N/A'}`}
+                    />
+                  )}
                   <Text
-                    sx={{ fontWeight: 700, fontSize: '0.7rem' }}
-                    text={`By : ${activeNews?.author ?? 'N/A'}`}
-                  />
-                  <Text
-                    sx={{ fontWeight: 700, fontSize: '0.7rem' }}
+                    sx={{ fontWeight: 700, fontSize: '0.7rem',color: '#808080', }}
                     text={formattedDate}
                   />
                 </Box>
@@ -378,37 +495,144 @@ export default function DetailsContainer() {
                   imageUrl={shareImageUrl}
                   title={activeDesc0?.title}
                 />
-                {/* <img
-            src={`${imageUrl}${headerNewsDataApi?.news[0]?.news_description[0]?.image}`}
-            style={{ height: 'auto', width: '100%' }}
-          /> */}
 
-                {/* <DetailNewsIconBox /> */}
-                {/* <Box
-            sx={{
-              width: '100%',
-              height: '130px',
-              background: '#f7f7f7',
-              marginBottom: '1rem',
-              textAlign: 'center',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Box>
-              <Text
-                sx={{ color: '#565656', marginBottom: '5px', fontSize: '10px' }}
-                text={'-Advertisement-'}
-              />
-              <Box sx={{ maxWidth: '650px', height: '80px' }}>
-                <img
-                  style={{ width: '100%', height: '100%' }}
-                  src="/advertise.jpg"
-                />
-              </Box>
-            </Box>
-          </Box> */}
+                {introToRender && (
+                  <Text
+                    className="news_desc"
+                    sx={{
+                      color: '#565656',
+                      display: 'block',
+                      marginTop: '0.5rem',
+                    }}
+                    text={parse(introToRender)}
+                  />
+                )}
+
+                {activeNews?.video ? (
+                  <iframe
+                    width="100%"
+                    height="400px"
+                    title="YouTube video player"
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                    src={activeNews?.video}
+                  ></iframe>
+                ) : (
+                  activeDesc0?.image && (
+                    <Box sx={{ position: 'relative', width: '100%' }}>
+                      {isInfographics ? (
+                        <Box sx={{ position: 'relative', width: '100%', display: 'block' }}>
+                          <img
+                            src={primaryImageSrc}
+                            alt="News"
+                            onClick={() => handleImageClick(fullImageSrc)}
+                            style={{ height: 'auto', width: '100%', maxHeight: '500px', cursor: 'zoom-in', display: 'block' }}
+                          />
+                          <Button
+                            size="small"
+                            variant="contained"
+                            onClick={() => handleImageClick(fullImageSrc)}
+                            sx={{
+                              position: 'absolute',
+                              bottom: { xs: 4, md: 8 },
+                              right: { xs: 4, md: 0 },
+                              textTransform: 'none',
+                              backgroundColor: 'rgba(13, 11, 82, 0.7)',
+                              color: '#fff',
+                              fontWeight: '600',
+                              fontSize: '0.65rem',
+                              padding: '4px 5px',
+                              minWidth: 'auto',
+                              '&:hover': {
+                                backgroundColor: 'rgba(13, 11, 82, 0.9)',
+                              },
+                            }}
+                          >
+                            View Full Image
+                          </Button>
+                        </Box>
+                      ) : (
+                        <img
+                          src={primaryImageSrc}
+                          alt="News"
+                          onClick={() => handleImageClick(primaryImageSrc)}
+                          style={{ height: 'auto', width: '100%', cursor: 'zoom-in', display: 'block' }}
+                        />
+                      )}
+                      {/* {isInfographics && (
+                        <Button
+                          size="small"
+                          variant="contained"
+                          onClick={() => handleImageClick(primaryImageSrc)}
+                          sx={{
+                            position: 'absolute',
+                            bottom: 8,
+                            right: 8,
+                            textTransform: 'none',
+                            backgroundColor: 'rgba(13, 11, 82, 0.7)',
+                            color: '#fff',
+                            fontWeight: '600',
+                            fontSize: '0.65rem',
+                            padding: '4px 8px',
+                            minWidth: 'auto',
+                            '&:hover': {
+                              backgroundColor: 'rgba(13, 11, 82, 0.9)',
+                            },
+                          }}
+                        >
+                          View Full Image
+                        </Button>
+                      )} */}
+                    </Box>
+                  )
+                )}
+
+
+
+                  <Box sx={{ display: 'flex'}}>
+                    {/* <Text
+                          className="news_desc"
+                          sx={{
+                            color: '#000',
+                            fontSize:'0.7rem'
+                          }}
+                          text={'Image title :'}
+                          /> */}
+                    <Text
+                      className="news_desc"
+                      sx={{
+                        color: '#141313',
+                        display: 'block',
+                        fontSize: '0.7rem',
+                        paddingRight: '0.5rem',
+                        paddingbottom: '0.5rem',
+                        paddingTop: '0.5rem',
+                      }}
+                      text={parse(activeNews?.caption ?? ' ')}
+                    />
+                  </Box>
+                  <Divider
+  sx={{
+    margin: '0.5rem 0',
+    backgroundColor: '#e2dbdb',
+    height: '1px',
+  }}
+/>
+                  <Text
+                    className="news_desc"
+                    sx={{
+                      color: '#565656',
+                      display: 'block',
+                      marginTop: '1rem',
+                     
+                      
+                    }}
+                    text={parse(
+                      activeNews?.image_description ?? ' '
+                    )}
+                  />
                 <Box
                   sx={{
                     overflowY: 'hidden',
@@ -417,22 +641,33 @@ export default function DetailsContainer() {
                 >
                   <Text
                     className="news_desc"
+                    component="div"
                     sx={{
                       color: '#565656',
-                      display: '-webkit-box',
-                      WebkitLineClamp: isExpanded ? 'none' : 3,
+                      whiteSpace: 'pre-wrap',
+                      display: (isInfographics || isExpanded) ? 'block' : '-webkit-box',
+                      WebkitLineClamp: (isInfographics || isExpanded) ? 'none' : 3,
                       WebkitBoxOrient: 'vertical',
-                      overflow: isExpanded ? 'visible' : 'hidden',
-                      textOverflow: isExpanded ? 'unset' : 'ellipsis',
-                      maskImage: !isExpanded
+                      overflow: (isInfographics || isExpanded) ? 'visible' : 'hidden',
+                      textOverflow: (isInfographics || isExpanded) ? 'unset' : 'ellipsis',
+                      '& p': {
+                        marginBottom: '1rem',
+                        marginTop: '0.5rem',
+                        lineHeight: '1.6',
+                      },
+                      '& h1, & h2, & h3, & h4, & h5, & h6': {
+                        marginTop: '1.5rem',
+                        marginBottom: '0.75rem',
+                      },
+                      maskImage: (!isExpanded && !isInfographics)
                         ? 'linear-gradient(to bottom, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.3))'
                         : 'none',
-                      WebkitMaskImage: !isExpanded
+                      WebkitMaskImage: (!isExpanded && !isInfographics)
                         ? 'linear-gradient(to bottom, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.3))'
                         : 'none',
                     }}
                     text={parse(
-                      activeDesc0?.description ?? ' '
+                      bodyDescriptionHtml
                     )}
                   />
                   {!isExpanded && (
@@ -455,91 +690,6 @@ export default function DetailsContainer() {
               style={{ height: '400px', width: '100%' }}
             /> */}
 
-                  {activeNews?.video ? (
-                    <iframe
-                      width="100%"
-                      height="400px"
-                      title="YouTube video player"
-                      frameBorder="0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                      src={activeNews?.video}
-                    ></iframe>
-                  ) : (
-                    activeDesc0?.image && (
-                      isInfographics ? (
-                        <Box
-                          sx={{
-                            width: '100%',
-                            // Fixed height ensures we crop to the center (vs showing the full image).
-                            height: { xs: 180, sm: 240, md: 320 },
-                            background: '#f1f2f3',
-                            overflow: 'hidden',
-                          }}
-                        >
-                          <Box
-                            component="img"
-                            src={primaryImageSrc}
-                            alt="News"
-                            sx={{
-                              width: '100%',
-                              height: '100%',
-                              display: 'block',
-                              objectFit: 'cover',
-                              objectPosition: 'center',
-                              transform: 'scale(1.35)',
-                              transformOrigin: 'center',
-                              willChange: 'transform',
-                            }}
-                          />
-                        </Box>
-                      ) : (
-                        <img
-                          src={primaryImageSrc}
-                          alt="News"
-                          style={{ height: 'auto', width: '100%' }}
-                        />
-                      )
-                    )
-                  )}
-                  <Box sx={{ display: 'flex', gap: '0.5rem' }}>
-                    {/* <Text
-                          className="news_desc"
-                          sx={{
-                            color: '#000',
-                            fontSize:'0.7rem'
-                          }}
-                          text={'Image title :'}
-                          /> */}
-                    <Text
-                      className="news_desc"
-                      sx={{
-                        color: '#565656',
-                        display: 'block',
-                        fontSize: '0.7rem',
-                      }}
-                      text={parse(activeNews?.caption ?? ' ')}
-                    />
-                  </Box>
-                  <Divider
-  sx={{
-    margin: '0.5rem 0',
-    backgroundColor: '#595454',
-    height: '1px',
-  }}
-/>
-                  <Text
-                    className="news_desc"
-                    sx={{
-                      color: '#565656',
-                      display: 'block',
-                      marginTop: '1rem',
-                    }}
-                    text={parse(
-                      activeNews?.image_description ?? ' '
-                    )}
-                  />
                   {/* <DetailNewsIconBox /> */}
                   {/* <div dangerouslySetInnerHTML={{ __html: parse(headerNewsDataApi?.news[0]?.news_description[1]
     ?.description?.replace(/<\/?p>/g, '') ?? '') ?? "" }} /> */}
@@ -583,21 +733,47 @@ export default function DetailsContainer() {
                           />
 
                           {val?.image && (
-                            <img
-                              src={
-                                isInfographics
-                                  ? resolveImageUrl(val?.image)
-                                  : `${imageUrl}${val?.image}`
-                              }
-                              style={{
-                                height: 'auto',
-                                width: '100%',
-                                marginBottom: '20px',
-                              }}
-                            />
+                            <Box sx={{ position: 'relative', width: '100%', mb: 2 }}>
+                              <img
+                                src={
+                                  isInfographics
+                                    ? resolveImageUrl(val?.image)
+                                    : `${imageUrl}${val?.image}`
+                                }
+                                onClick={() => handleImageClick(isInfographics ? resolveImageUrl(val?.image) : `${imageUrl}${val?.image}`)}
+                                style={{
+                                  height: 'auto',
+                                  width: '100%',
+                                  cursor: 'zoom-in',
+                                  display: 'block',
+                                }}
+                              />
+                              <Button
+                                size="small"
+                                variant="contained"
+                                onClick={() => handleImageClick(isInfographics ? resolveImageUrl(val?.image) : `${imageUrl}${val?.image}`)}
+                                sx={{
+                                  position: 'absolute',
+                                  bottom: 8,
+                                  right: 8,
+                                  textTransform: 'none',
+                                  backgroundColor: 'rgba(13, 11, 82, 0.7)',
+                                  color: '#fff',
+                                  fontWeight: '600',
+                                  fontSize: '0.65rem',
+                                  padding: '4px 8px',
+                                  minWidth: 'auto',
+                                  '&:hover': {
+                                    backgroundColor: 'rgba(13, 11, 82, 0.9)',
+                                  },
+                                }}
+                              >
+                                View Full Image
+                              </Button>
+                            </Box>
                           )}
                           <Box
-                            sx={{ display: 'flex', justifyContent: 'center' }}
+                            sx={{ display: 'flex', justifyContent: 'center'}}
                           >
                             <Box className="categoriesContainer">
                               {/* {parse(`${val?.embed ?? ''}`)} */}
@@ -616,7 +792,7 @@ export default function DetailsContainer() {
                   
                   <Box
                     className="keywords"
-                    sx={{ display: 'flex', gap: '6px' }}
+                    sx={{ display: 'flex', gap: '6px',marginTop:'1rem', flexWrap: 'wrap' }}
                   >
                     <Text
                       className="news_desc "
@@ -633,6 +809,7 @@ export default function DetailsContainer() {
                     >
                       {keywords?.map((val, index) => (
                         <Text
+                          key={`${val}-${index}`}
                           className="news_desc"
                           sx={{
                             color: '#565656',
@@ -675,38 +852,99 @@ export default function DetailsContainer() {
               </Box>
             </Box>
           </Box> */}
-          <Divider
+          {/* <Divider
   sx={{
     margin: '0.5rem 0',
     backgroundColor: '#a69d9d',
     height: '1px',
   }}
-/>
+/> */}
           
-                <Box>
-                  <Text text={'Related News'} sx={{ fontWeight: '700' }} />
-                  <Box
-                    className="categoriesContainer relatedNews"
-                    sx={{ marginTop: '1rem' }}
-                  >
-                    {dashboardNewsDataApi?.reviews?.slice(0, 6).map(
-                      (val) =>
-                        activeNews?.id !== val.id && (
+                {!isInfographics && (
+                  <Box>
+                    <Text text={'Related News'} sx={{ fontWeight: '700' }} />
+                    <Box
+                      className="categoriesContainer relatedNews"
+                      sx={{ marginTop: '1rem' }}
+                    >
+                      {dashboardNewsDataApi?.reviews?.slice(0, 6).map(
+                        (val) =>
+                          activeNews?.id !== val.id && (
+                            <Box
+                              className="categoriesSection"
+                              sx={{ marginTop: '1rem', padding: 0 }}
+                              key={val.id}
+                            >
+                              <SubHeadingNewCard data={val} />
+                              <Divider
+                                className="MobileViewRemove"
+                                sx={{ margin: '0.1rem' }}
+                              />
+                            </Box>
+                          )
+                      )}
+                    </Box>
+                  </Box>
+                )}
+
+                {recentInfographics.length ? (
+                  <Box sx={{ marginTop: '0.5rem' }}>
+                    <Text text={'Latest Infographics'} sx={{ fontWeight: 700 }} />
+                    <Box
+                      className="categoriesContainer relatedNews"
+                      sx={{ marginTop: '1rem' }}
+                    >
+                      {recentInfographics.map((post) => {
+                        const key = String(getInfographicKey(post) ?? '');
+                        const horizontalImage =
+                          post?.horizontal_image ??
+                          post?.horizontalImage ??
+                          post?.horizontal_img ??
+                          post?.horizontalImg ??
+                          post?.horizontal_image_url ??
+                          post?.horizontalImageUrl ??
+                          post?.horizontal_image_path ??
+                          post?.horizontalImagePath ??
+                          '';
+                        const adapted = {
+                          id: key,
+                          sub_category: 'infographics',
+                          url: key,
+                          date: post?.date ?? post?.created_at ?? post?.createdAt ?? '',
+                          video: post?.video,
+                          news_description: [
+                            {
+                              title:
+                                post?.title ?? post?.heading ?? post?.name ?? 'Infographic',
+                              description: post?.description ?? post?.desc ?? '',
+                              image:
+                                horizontalImage ||
+                                post?.image ||
+                                post?.img ||
+                                post?.image_url ||
+                                '',
+                            },
+                          ],
+                        };
+
+                        return (
                           <Box
                             className="categoriesSection"
                             sx={{ marginTop: '1rem', padding: 0 }}
-                            key={val.id}
+                            key={key}
                           >
-                            <SubHeadingNewCard data={val} />
+                            <SubHeadingNewCard data={adapted} />
                             <Divider
                               className="MobileViewRemove"
                               sx={{ margin: '1rem' }}
                             />
                           </Box>
-                        )
-                    )}
+                        );
+                      })}
+                    </Box>
                   </Box>
-                </Box>
+                ) : null}
+
               </Box>
               
               
@@ -812,6 +1050,46 @@ export default function DetailsContainer() {
               />
             </Box>
           </Box>
+          <Dialog
+            open={openImageModal}
+            onClose={handleCloseModal}
+            maxWidth="lg"
+            PaperProps={{
+              sx: {
+                background: 'transparent',
+                boxShadow: 'none',
+                overflow: 'hidden',
+              },
+            }}
+          >
+            <IconButton
+              onClick={handleCloseModal}
+              sx={{
+                position: 'absolute',
+                right: 8,
+                top: 8,
+                color: '#fff',
+                backgroundColor: 'rgba(0,0,0,0.5)',
+                '&:hover': {
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                },
+                zIndex: 1,
+              }}
+            >
+              <CloseIcon />
+            </IconButton>
+            <DialogContent sx={{ p: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+              <img
+                src={selectedImage}
+                alt="Expanded News"
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '90vh',
+                  objectFit: 'contain',
+                }}
+              />
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </>

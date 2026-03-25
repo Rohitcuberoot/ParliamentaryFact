@@ -3,6 +3,7 @@ import Text from '../Text';
 import { useNavigate } from 'react-router-dom';
 import './NewsCard.css';
 import { appConstants } from 'helpers/constants/appConstants';
+import resolveImageUrl from 'helpers/resolveImageUrl';
 
 export default function BottomSubHeadingCards({ type, data }) {
   const navigate = useNavigate();
@@ -11,6 +12,8 @@ export default function BottomSubHeadingCards({ type, data }) {
   if (data) newsItem = data;
 
   const imageUrl = appConstants.BACKEND_IMAGE_URL;
+  const imageRaw = newsItem?.news_description?.[0]?.image ?? '';
+  const imageSrc = resolveImageUrl(imageRaw) || (imageRaw ? imageUrl + imageRaw : '');
 
   const formattedDate = new Date(newsItem?.date).toLocaleString('en-GB', {
     day: '2-digit',
@@ -32,8 +35,8 @@ export default function BottomSubHeadingCards({ type, data }) {
     } sx={{ display: 'flex', flexDirection: 'column', gap: '0.5rem',cursor:"pointer" }}>
       <Box className="Bottom_card_box">
         <img className='mobile-bottom-subheading-card'
-          src={imageUrl + newsItem?.news_description[0]?.image}
-          image={imageUrl + newsItem?.news_description[0]?.image}
+          src={imageSrc}
+          image={imageSrc}
           style={{ width: '100%',objectFit:'cover' }}
         />
       </Box>

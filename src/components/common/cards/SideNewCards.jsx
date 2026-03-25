@@ -2,6 +2,7 @@ import { Box } from '@mui/material';
 import Text from '../Text';
 import { useNavigate } from 'react-router-dom';
 import { appConstants } from 'helpers/constants/appConstants';
+import resolveImageUrl from 'helpers/resolveImageUrl';
 
 export default function SideNewCards({ data }) {
   const navigate = useNavigate();
@@ -10,6 +11,8 @@ export default function SideNewCards({ data }) {
   if (data) newsItem = data;
 
   const imageUrl = appConstants.BACKEND_IMAGE_URL;
+  const imageRaw = newsItem?.news_description?.[0]?.image ?? '';
+  const imageSrc = resolveImageUrl(imageRaw) || (imageRaw ? imageUrl + imageRaw : '');
 
   const formattedDate = new Date(newsItem?.date).toLocaleString('en-GB', {
     day: '2-digit',
@@ -41,7 +44,7 @@ export default function SideNewCards({ data }) {
               ></iframe>
             ) : newsItem?.news_description[0]?.image ? (
               <img
-                src={imageUrl + newsItem?.news_description[0]?.image}
+                src={imageSrc}
                 alt="News"
                 style={{ height: '80px', width: '100px',objectFit:'cover' }}
               />

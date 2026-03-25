@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import parse from 'html-react-parser';
 import { appConstants } from 'helpers/constants/appConstants';
 import './NewsCard.css';
+import resolveImageUrl from 'helpers/resolveImageUrl';
 
 export default function BigNewCards({ data }) {
   const navigate = useNavigate();
@@ -12,6 +13,8 @@ export default function BigNewCards({ data }) {
   if (data) newsItem = data;
 
   const imageUrl = appConstants.BACKEND_IMAGE_URL;
+  const imageRaw = newsItem?.news_description?.[0]?.image ?? '';
+  const imageSrc = resolveImageUrl(imageRaw) || (imageRaw ? imageUrl + imageRaw : '');
 
   const formattedDate = new Date(newsItem?.date).toLocaleString('en-GB', {
     day: '2-digit',
@@ -32,8 +35,8 @@ export default function BigNewCards({ data }) {
     } sx={{ maxWidth: 450, boxShadow: 'none', borderRadius: '0',cursor:'pointer' }}>
       <CardMedia
         sx={{ height: {xs:'200px',md:"270px"} }}
-        src={imageUrl + newsItem?.news_description[0]?.image}
-        image={imageUrl + newsItem?.news_description[0]?.image}
+        src={imageSrc}
+        image={imageSrc}
         title="green iguana"
       />
       <CardContent  sx={{ margin: 0, padding: '1rem 0 0 0rem', '&:last-child': {

@@ -5,6 +5,7 @@ import './NewsCard.css';
 import parse from 'html-react-parser';
 import { appConstants } from 'helpers/constants/appConstants';
 import { openAdWhatsApp } from 'helpers/ads';
+import resolveImageUrl from 'helpers/resolveImageUrl';
 
 export default function HeadingNewCards({ data }) {
   const navigate = useNavigate();
@@ -21,6 +22,9 @@ export default function HeadingNewCards({ data }) {
   });
 
   const imageUrl = appConstants.BACKEND_IMAGE_URL;
+  const imageRaw = newsItem?.news_description?.[0]?.image ?? '';
+  const imageSrc =
+    resolveImageUrl(imageRaw) || (imageRaw ? imageUrl + imageRaw : '');
 
   return (
     <>
@@ -32,7 +36,7 @@ export default function HeadingNewCards({ data }) {
           display: 'flex',
           flexDirection: { xs: 'column', md: 'row' },
           gap: '1.5rem',
-          alignItems: 'stretch',
+          alignItems: 'flex-start',
         }}
       >
         <Box
@@ -42,7 +46,7 @@ export default function HeadingNewCards({ data }) {
             flexDirection: { xs: 'column', md: 'row' },
             gap: '1.5rem',
             flex: 1,
-            alignItems: { xs: 'stretch', md: 'flex-start' },
+            alignItems: 'flex-start',
             cursor: 'pointer',
           }}
           onClick={() =>
@@ -63,6 +67,9 @@ export default function HeadingNewCards({ data }) {
     flex: { md: '0 0 50%' },
     maxWidth: { md: '50%' },
     width: '100%',
+    height: { xs: '200px', md: '250px' },
+    overflow: 'hidden',
+    borderRadius: '8px',
   }}
 >
             {newsItem?.video ? (
@@ -86,14 +93,16 @@ export default function HeadingNewCards({ data }) {
                 className="headingNewsCardImage"
                 style={{
                   width: '100%',
+                  height: '100%',
                 }}
               >
                 <img
-                  src={imageUrl + newsItem?.news_description[0].image}
+                  src={imageSrc}
                   alt="News"
                   style={{
                     width: '100%',
-                    height: 'auto',   // ✅ keeps original ratio
+                    height: '100%',
+                    objectFit: 'cover',
                     display: 'block',
                     borderRadius: '8px',
                   }}
@@ -108,6 +117,10 @@ export default function HeadingNewCards({ data }) {
     flex: { md: '0 0 40%' },
     maxWidth: { md: '40%' },
     width: '100%',
+    height: { md: '250px' },
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
   }}
 >
             <Box>
@@ -180,7 +193,7 @@ export default function HeadingNewCards({ data }) {
                 color: '#767676',
                 display: '-webkit-box',
                 WebkitBoxOrient: 'vertical',
-                WebkitLineClamp: 3,
+                WebkitLineClamp: { xs: 3, md: 4 },
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 lineHeight: 1.5,
